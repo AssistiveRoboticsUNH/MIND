@@ -1,0 +1,149 @@
+WEBVTT
+
+1
+00:00:00.800 --> 00:00:04.100
+Robots run by learned policies can now do real work.
+
+2
+00:00:04.300 --> 00:00:09.181
+Put a pot on the stove, then the lid on the pot. Stack two cups inside a third.
+
+3
+00:00:09.382 --> 00:00:13.090
+But sometimes they fail, and when they do, it's hard to say why.
+
+4
+00:00:13.290 --> 00:00:17.893
+Watch this one. The arm reaches the butter. The gripper closes. And nothing is in it.
+
+5
+00:00:18.093 --> 00:00:22.109
+From the outside, that's all we get. The reason is inside the network.
+
+6
+00:00:22.309 --> 00:00:24.191
+MIND is a way to read it.
+
+7
+00:00:27.491 --> 00:00:30.263
+Let's go back to a moment just before that grasp.
+
+8
+00:00:30.463 --> 00:00:35.925
+Here's what one layer of the policy computes there: four thousand numbers, almost none of them zero.
+
+9
+00:00:36.125 --> 00:00:38.863
+Nothing in that list is something a person could name.
+
+10
+00:00:39.063 --> 00:00:45.209
+MIND rewrites it as a handful of features, chosen from thousands. At any moment, almost all of them are off.
+
+11
+00:00:46.009 --> 00:00:50.942
+Then it tries to name them. We wrote the list of concepts before looking at a single feature.
+
+12
+00:00:51.142 --> 00:00:55.479
+Things like “the gripper is closed”, “the object is lifted”, or “about to move down”.
+
+13
+00:00:55.679 --> 00:01:00.505
+A feature earns a name only if its concept is true almost every time it fires.
+
+14
+00:01:00.705 --> 00:01:06.447
+And it has to keep earning it on runs we held back, even on a task the system has never seen.
+
+15
+00:01:06.647 --> 00:01:13.087
+On OpenVLA, dozens of names pass. Single neurons, random directions and shuffled labels: not one.
+
+16
+00:01:13.887 --> 00:01:19.004
+But a name only says when a feature is on. Does the policy actually act through it?
+
+17
+00:01:19.204 --> 00:01:23.957
+To find out, we switch one feature on ourselves, and keep it on while the robot runs.
+
+18
+00:01:24.157 --> 00:01:31.137
+Same scene, same instruction. Switch on “move up”, and the arm rises. Left, right, down, forward: it follows.
+
+19
+00:01:31.337 --> 00:01:38.777
+For twelve of fourteen motion features, 92 to 100 percent of steps go the named way. Without the switch, at most a quarter do.
+
+20
+00:01:39.577 --> 00:01:41.164
+Now back to the butter.
+
+21
+00:01:41.364 --> 00:01:48.431
+While the robot works, MIND keeps a short record of the named features: which are on, for how long, and how often they flicker.
+
+22
+00:01:48.631 --> 00:01:52.251
+A simple linear model turns that record into a failure score.
+
+23
+00:01:52.451 --> 00:01:54.977
+Here's our attempt next to one that worked.
+
+24
+00:01:55.177 --> 00:02:02.494
+In both, the policy decides to close the gripper. In the good run, “object lifted” follows. In ours, it never comes.
+
+25
+00:02:02.694 --> 00:02:08.900
+The score climbs, and at step 62 the alarm goes off, nine steps before the simulator marks the failure.
+
+26
+00:02:09.100 --> 00:02:18.594
+On π0.5, this monitor catches 99 percent of failures, against 95 for one built on the full activation, with half the false alarms.
+
+27
+00:02:19.994 --> 00:02:23.979
+Because the score is a sum, we can see which concepts pushed it up.
+
+28
+00:02:24.179 --> 00:02:29.712
+A small language model writes those up as a short note. It reads only the record, never the video.
+
+29
+00:02:29.912 --> 00:02:36.483
+For our attempt, it says the policy tried to grasp, but never represented a hold or a lift. That's what happened.
+
+30
+00:02:37.283 --> 00:02:43.740
+Finally, a real robot: a Franka arm with an Inspire hand, run by a fine-tuned π0.5.
+
+31
+00:02:43.940 --> 00:02:46.383
+This attempt was never used to choose a name.
+
+32
+00:02:46.583 --> 00:02:53.733
+As the hand lifts the pot, “the pot is in the hand” lights up. When it turns to the lid, “working on the lid” takes over.
+
+33
+00:02:53.933 --> 00:03:01.225
+Each name was chosen on other attempts. On held-out ones, its concept is true at least 90 percent of the time it fires.
+
+34
+00:03:02.025 --> 00:03:05.375
+We started with a robot that failed and couldn't tell us why.
+
+35
+00:03:05.575 --> 00:03:13.683
+MIND reads the reason from the policy's own features. It names them, checks that the robot acts through them, catches the failure, and says what went wrong.
+
+36
+00:03:13.883 --> 00:03:20.521
+We tested it on OpenVLA, π0.5 and LingBot-VLA in simulation, and on a real robot.
+
+37
+00:03:20.721 --> 00:03:24.537
+The paper, and every example in this video, are on this page.

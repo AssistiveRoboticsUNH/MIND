@@ -1,0 +1,411 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>MIND: Detecting and Explaining Robot Policy Failures from Sparse Internal Features</title>
+<meta name="description" content="MIND reads a robot policy's sparse internal features, names them on held-out episodes, checks the names by clamping, and uses the same features to detect and explain failures. ICLR 2027.">
+<meta property="og:title" content="Detecting and Explaining Robot Policy Failures from Sparse Internal Features">
+<meta property="og:description" content="MIND (Mechanistic Interpretability for Neural Diagnosis). ICLR 2027.">
+<meta property="og:image" content="assets/figures/fig_system.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css" crossorigin="anonymous">
+<link rel="stylesheet" href="css/style.css">
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js" crossorigin="anonymous"></script>
+<script defer src="js/main.js"></script>
+</head>
+<body>
+
+<header class="masthead wrap" id="top">
+  <p class="venue">ICLR 2027</p>
+  <h1>Detecting and Explaining Robot Policy Failures from Sparse Internal&nbsp;Features</h1>
+  <p class="method-name">MIND, Mechanistic Interpretability for Neural Diagnosis</p>
+  <p class="authors">Riad Ahmed, Sujosh Nag, Moniruzzaman Akash, Momotaz Begum</p>
+  <p class="affil">CARL Lab, Department of Computer Science, University of New Hampshire</p>
+  <nav class="links" aria-label="Paper links">
+    <a href="https://arxiv.org/abs/2611.10400">Paper</a>
+    <a href="https://arxiv.org/pdf/2611.10400">PDF</a>
+    <!-- TODO confirm code link -->
+    <a href="https://github.com/RiadAhmed-prog/MIND">Code</a>
+    <a href="#overview">Video</a>
+    <a href="#bibtex">BibTeX</a>
+  </nav>
+</header>
+
+<nav class="outline" id="outline" aria-label="Sections of this page">
+  <ol class="wrap">
+    <li><a href="#failure">The failure</a></li>
+    <li><a href="#parts"><span class="n">1</span> Parts</a></li>
+    <li><a href="#names"><span class="n">2</span> Names</a></li>
+    <li><a href="#steer"><span class="n">3</span> Clamp test</a></li>
+    <li><a href="#monitor"><span class="n">4</span> Detect</a></li>
+    <li><a href="#explain"><span class="n">5</span> Explain</a></li>
+    <li><a href="#robot"><span class="n">6</span> Real robot</a></li>
+    <li><a href="#results">Results</a></li>
+  </ol>
+</nav>
+
+<section class="reel wrap" aria-label="Footage from the experiments">
+  <figure class="reel-item" style="--ar:1.3333">
+    <video data-autoplay data-rate="2" muted playsinline loop preload="none" poster="assets/img/robot/stove_pot_0003.jpg" aria-label="Real robot, pot and lid on the stove">
+      <source src="assets/video/robot/stove_pot_0003.mp4" type="video/mp4"></video>
+    <figcaption><b>Real robot, &pi;<sub>0.5</sub>.</b> Pot on the stove, then the lid. <span class="meta">2&times;</span></figcaption>
+  </figure>
+  <figure class="reel-item" style="--ar:1.3333">
+    <video data-autoplay data-rate="2" muted playsinline loop preload="none" poster="assets/img/robot/stacking_cups_0023.jpg" aria-label="Real robot, stacking cups">
+      <source src="assets/video/robot/stacking_cups_0023.mp4" type="video/mp4"></video>
+    <figcaption><b>Real robot, &pi;<sub>0.5</sub>.</b> Stack two cups in the third. <span class="meta">2&times;</span></figcaption>
+  </figure>
+  <figure class="reel-item" style="--ar:1">
+    <video data-autoplay muted playsinline loop preload="none" poster="assets/img/steer/libero_goal_z+.jpg" aria-label="OpenVLA with the feature named about to move up clamped">
+      <source src="assets/video/steer/libero_goal_z+_path.mp4" type="video/mp4"></video>
+    <figcaption><b>OpenVLA.</b> The feature <i>about to move up</i> is clamped, and the arm rises.</figcaption>
+  </figure>
+  <figure class="reel-item" style="--ar:1">
+    <video data-autoplay muted playsinline loop preload="none" poster="assets/img/detect/object_6_17.jpg" aria-label="OpenVLA, a failed grasp of the butter">
+      <source src="assets/video/detect/object_6_17.mp4" type="video/mp4"></video>
+    <figcaption><b>OpenVLA.</b> A failed grasp. This page follows it.</figcaption>
+  </figure>
+</section>
+
+<section class="opening wrap" id="overview">
+  <div class="opening-video">
+    <div class="ov-frame" id="ov-frame">
+      <video id="ov" controls preload="metadata" playsinline poster="assets/img/mind_overview_poster.jpg" aria-label="Narrated overview of MIND">
+        <source src="assets/video/mind_overview.mp4" type="video/mp4">
+        <track kind="captions" src="assets/video/mind_overview.vtt" srclang="en" label="English">
+      </video>
+      <p class="ov-missing" id="ov-missing" hidden>The narrated overview is not published yet.</p>
+    </div>
+    <p class="ov-caption"><b>Narrated overview</b><span id="ov-dur"></span>, with sound.</p>
+    <ol class="chapters" id="ov-chapters" aria-label="Chapters" hidden></ol>
+  </div>
+  <div class="opening-abstract">
+    <h2 class="small-head">Abstract</h2>
+    <p>Visuomotor policies can handle many robot manipulation tasks, but understanding their failures remains difficult. Unfamiliar conditions and small action errors can lead to failure, yet watching the robot alone tells us little about what went wrong inside the policy. We introduce MIND (Mechanistic Interpretability for Neural Diagnosis), a method that looks inside a trained policy to detect failures during execution and identify the internal concepts involved. MIND uses a sparse autoencoder to break down the policy&rsquo;s internal activations into features that can be studied individually. We give meaning to these features by linking their activity to the robot&rsquo;s position, movement, and surroundings, and by steering their activations to examine how they affect the robot&rsquo;s actions. From successful and failed executions, we learn how the features behave on the way to a failure. During execution, MIND flags deviations from these patterns and uses the meaningful features contributing most to the change to describe the problem. Experiments in simulation and on a physical robot show that changes in these internal features help detect and explain failures. By using the same features for detection and diagnosis, MIND connects failure signals to understandable changes inside the policy.</p>
+  </div>
+</section>
+
+<section class="wrap story" id="failure">
+  <h2>We can see the robot fail. We cannot see why.</h2>
+  <figure class="fig" id="fig-attempt">
+    <div class="pair">
+      <figure class="pair-cell">
+        <video data-autoplay muted playsinline loop preload="none" poster="assets/img/libero_object_6_15_wide.jpg" aria-label="OpenVLA places the butter in the basket">
+          <source src="assets/video/wide/libero_object_6_15.mp4" type="video/mp4"></video>
+        <figcaption><b>Held-out start 15.</b> The butter goes into the basket.</figcaption>
+      </figure>
+      <figure class="pair-cell">
+        <video data-autoplay muted playsinline loop preload="none" poster="assets/img/libero_object_6_17_wide.jpg" aria-label="OpenVLA closes the gripper without the butter">
+          <source src="assets/video/wide/libero_object_6_17.mp4" type="video/mp4"></video>
+        <figcaption><b>Held-out start 17, <em>this attempt</em>.</b> The gripper closes on nothing.</figcaption>
+      </figure>
+    </div>
+    <figcaption><span class="fig-no">Figure 1.</span> OpenVLA in LIBERO-Object: same policy, same instruction, two held-out initial states.</figcaption>
+  </figure>
+  <p class="bridge">The reason is inside the policy, in activations where almost every number is non-zero and none has a name. MIND turns them into a few named features, then uses those features to catch the failure and say what went wrong.</p>
+</section>
+
+<section class="wrap story" id="parts">
+  <h2>Step 1. Break the activation into a few parts</h2>
+  <p class="bridge">A sparse autoencoder, fitted on the policy&rsquo;s own activations without labels, rewrites each activation so that only a few <em>basis features</em> are on. The policy itself is never changed.</p>
+  <figure class="fig" id="fig-system">
+    <div class="tabs" role="tablist" aria-label="Stage of the method">
+      <button role="tab" aria-selected="true" aria-controls="stage-text" data-stage="0">(a) Break into parts</button>
+      <button role="tab" aria-selected="false" aria-controls="stage-text" data-stage="1">(b) Name and check</button>
+      <button role="tab" aria-selected="false" aria-controls="stage-text" data-stage="2">(c) Monitor and explain</button>
+      <button role="tab" aria-selected="false" aria-controls="stage-text" data-stage="3">The whole figure</button>
+    </div>
+    <div class="step-panel">
+      <div class="scrollx" id="system-scroll">
+        <div class="system-img">
+          <img src="assets/figures/fig_system.png" width="3939" height="1058" alt="The MIND pipeline: observation, frozen policy, dense activation, sparse autoencoder with encode and decode, sparse code; then ground truth, naming rule, named features and a clamp test; then the record, the alarm score, the responsible concepts, the language model and the diagnosis.">
+          <svg class="system-mask" viewBox="0 0 2576 692" preserveAspectRatio="none" aria-hidden="true">
+            <path data-region="0" d="M0 0H1320V692H0Z"/>
+            <path data-region="1" d="M1320 0H2576V372H2215V285H1320Z"/>
+            <path data-region="2" d="M1320 285H2215V372H2576V692H1320Z"/>
+          </svg>
+        </div>
+      </div>
+      <div class="stack stage-text" id="stage-text" role="tabpanel"></div>
+    </div>
+    <figcaption><span class="fig-no">Figure 2.</span> The whole method, stage by stage.</figcaption>
+  </figure>
+
+  <div class="lead toy-lead" id="toy">
+    <div class="main">
+      <h3>The method on six numbers</h3>
+      <p class="prose">The paper&rsquo;s toy example: a code of six basis features at one frame of a bowl task.</p>
+      <div class="tabs" role="tablist" aria-label="Toy vector step">
+        <button role="tab" aria-selected="true" data-toy="0">(i) The code</button>
+        <button role="tab" aria-selected="false" data-toy="1">(ii) The names</button>
+        <button role="tab" aria-selected="false" data-toy="2">(iii) What it says</button>
+        <button role="tab" aria-selected="false" data-toy="3">(iv) The failed attempt</button>
+      </div>
+      <div class="stack toy-read" id="toy-read"></div>
+    </div>
+    <figure class="toy-fig step-panel">
+      <div class="toy-cells" id="toy-cells"></div>
+      <figcaption><span class="fig-no">Figure 3.</span> Toy illustration from the paper, not a measurement.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="wrap story" id="names">
+  <h2>Step 2. Name the parts, and test the names</h2>
+  <p class="bridge">A basis feature takes a concept&rsquo;s name only if that concept is true on at least 90% of the frames where it fires. Every name is then checked again on runs MIND never saw. On OpenVLA and on the robot, neurons, random directions and shuffled labels name nothing.</p>
+  <figure class="fig" id="names-fig">
+    <div class="tabs" role="tablist" aria-label="Policy">
+      <button role="tab" aria-selected="true" data-panel="all">All five settings</button>
+      <button role="tab" aria-selected="false" data-panel="a">OpenVLA, unseen states</button>
+      <button role="tab" aria-selected="false" data-panel="b">OpenVLA, unseen task</button>
+      <button role="tab" aria-selected="false" data-panel="c">LingBot-VLA</button>
+      <button role="tab" aria-selected="false" data-panel="d">&pi;<sub>0.5</sub> in LIBERO</button>
+      <button role="tab" aria-selected="false" data-panel="e">&pi;<sub>0.5</sub> on the robot</button>
+    </div>
+    <div class="controls controls-sub">
+      <div class="seg" role="group" aria-label="Concepts shown">
+        <span class="seg-label">Concepts</span>
+        <button aria-pressed="true" data-fam="both">decision and state</button>
+        <button aria-pressed="false" data-fam="decision">decision only</button>
+        <button aria-pressed="false" data-fam="state">state only</button>
+      </div>
+      <div class="seg" role="group" aria-label="Compared with">
+        <span class="seg-label">Show</span>
+        <button aria-pressed="true" data-cmp="mind">MIND alone</button>
+        <button aria-pressed="false" data-cmp="base">MIND beside the baselines</button>
+      </div>
+    </div>
+    <div class="step-panel">
+      <div class="chart" id="names-chart"></div>
+      <p class="chart-note" id="names-note" aria-live="off"></p>
+    </div>
+    <figcaption><span class="fig-no">Figure 4.</span> Concepts whose names hold on held-out episodes (<span class="c-dec">decision</span>, <span class="c-state">state</span>).</figcaption>
+  </figure>
+  <figure class="fig gallery" id="gallery">
+    <div class="tabs" role="tablist" aria-label="More named concepts">
+      <button role="tab" aria-selected="true" data-g="0">OpenVLA concepts</button>
+      <button role="tab" aria-selected="false" data-g="1">Objects in image patches</button>
+      <button role="tab" aria-selected="false" data-g="2">&pi;<sub>0.5</sub> on the robot</button>
+    </div>
+    <div class="step-panel">
+      <div class="scrollx"><div class="stack gallery-stage" id="gallery-stage"></div></div>
+      <div class="stack gallery-caps" id="gallery-caps"></div>
+    </div>
+  </figure>
+</section>
+
+<section class="wrap story" id="steer">
+  <h2>Step 3. Check that the policy acts through them</h2>
+  <p class="bridge">MIND clamps one named feature while the policy runs. On OpenVLA the arm then moves the named way on 92&ndash;100% of steps for twelve of fourteen motion concepts, against at most 25% without the clamp.</p>
+  <figure class="fig explorer" id="steer-ex">
+    <div class="controls">
+      <div class="seg" role="group" aria-label="Suite">
+        <span class="seg-label">Suite</span>
+        <button aria-pressed="true" data-suite="libero_goal">LIBERO-Goal</button>
+        <button aria-pressed="false" data-suite="libero_object">LIBERO-Object</button>
+      </div>
+      <div class="seg" role="group" aria-label="Basis feature clamped" id="steer-feats"></div>
+      <div class="seg" role="group" aria-label="Hand path">
+        <span class="seg-label">Hand path</span>
+        <button aria-pressed="true" data-path="1">drawn</button>
+        <button aria-pressed="false" data-path="0">hidden</button>
+      </div>
+    </div>
+    <div class="ex-top ex-steer">
+      <div class="stage">
+        <div class="stage-pair">
+          <div class="stage-cell">
+            <p class="stage-label" id="steer-label-base"></p>
+            <video id="steer-base" muted playsinline preload="metadata"></video>
+          </div>
+          <div class="stage-cell">
+            <p class="stage-label" id="steer-label-clamp"></p>
+            <video id="steer-clamp" muted playsinline preload="metadata"></video>
+          </div>
+        </div>
+        <div class="transport" id="steer-transport"></div>
+      </div>
+      <div class="ex-data">
+        <div class="dblock">
+          <p class="dlabel">Steps of the clamped run that moved the named way</p>
+          <canvas id="steer-strip" height="44" aria-label="Per-step record of whether the clamped run moved the named way"></canvas>
+          <p class="readout" id="steer-share"></p>
+        </div>
+        <div class="dblock dblock-path">
+          <div>
+            <p class="dlabel">Hand path in the image</p>
+            <canvas id="steer-path" aria-label="Hand paths of both runs in image coordinates"></canvas>
+          </div>
+          <p class="legend"><span class="key key-ink"></span>no clamp<br><span class="key key-dec"></span>clamped</p>
+        </div>
+        <div class="dblock">
+          <p class="dlabel" id="steer-paper-head">In the paper, over six to eight starts</p>
+          <table class="mini" id="steer-paper"></table>
+        </div>
+      </div>
+    </div>
+    <figcaption><span class="fig-no">Figure 6.</span> Same start and instruction, without and with the clamp (OpenVLA, unseen task, 1&times;). Pick a concept to compare.</figcaption>
+  </figure>
+  <figure class="fig">
+    <div class="scrollx"><img loading="lazy" src="assets/figures/fig_steer.png" width="1215" height="506" alt="Bar charts for fourteen clamped concepts: share of steps on the concept's side with no clamp, with the clamp, and under two controls, plus the distance the arm moves."></div>
+    <figcaption><span class="fig-no">Figure 7.</span> All fourteen motion concepts, six to eight held-out starts each.</figcaption>
+  </figure>
+</section>
+
+<section class="wrap story" id="monitor">
+  <h2>Step 4. Catch the failure as it happens</h2>
+  <p class="bridge">A linear monitor reads a short record of the named features: which are on, for how long, and how often they switch. On this attempt it fires at step 62, nine steps before the simulator marks the failure.</p>
+  <figure class="fig explorer" id="mon">
+    <div class="controls">
+      <div class="seg" role="group" aria-label="Episode" id="mon-eps"></div>
+      <div class="seg" role="group" aria-label="Monitor">
+        <span class="seg-label">Monitor</span>
+        <button aria-pressed="true" data-mon="named">named basis features</button>
+        <button aria-pressed="false" data-mon="dense">dense activation</button>
+      </div>
+      <div class="seg" role="group" aria-label="Simulator labels">
+        <span class="seg-label">Simulator labels</span>
+        <button aria-pressed="true" data-truth="1">shown</button>
+        <button aria-pressed="false" data-truth="0">hidden</button>
+      </div>
+    </div>
+    <div class="ex-top ex-mon">
+      <div class="stage stage-single">
+        <video id="mon-video" muted playsinline preload="metadata"></video>
+        <div class="transport" id="mon-transport"></div>
+      </div>
+      <div class="ex-data">
+        <dl class="facts facts-row" id="mon-facts"></dl>
+        <canvas id="mon-canvas" aria-label="Named basis features firing over the attempt, the failure score, its threshold, the alarm and the failure onset"></canvas>
+      </div>
+    </div>
+    <div class="ex-under">
+      <p class="note" id="mon-note" aria-live="polite"></p>
+      <div class="notes-log" hidden>
+        <p class="dlabel">Every note the language model wrote in this attempt</p>
+        <ol id="mon-log"></ol>
+      </div>
+    </div>
+    <figcaption><span class="fig-no">Figure 8.</span> The butter task from five held-out starts (OpenVLA, 1&times;). Solid marks: named features. Pale bands: the simulator&rsquo;s labels. Red: the alarm. Click the timeline to jump.</figcaption>
+  </figure>
+  <p class="bridge">On &pi;<sub>0.5</sub> the named monitor catches 99% of failures against 95% for the full activation, with half the false alarms (Table 1).</p>
+</section>
+
+<section class="wrap story" id="explain">
+  <h2>Step 5. Say what went wrong</h2>
+  <p class="bridge">The score is a sum, so it splits into one term per concept. A language model turns the largest terms into a short note. It reads only the record, never the video.</p>
+  <figure class="fig" id="notes-fig">
+    <div class="tabs" role="tablist" aria-label="Notes of this attempt, by simulator step" id="notes-tabs"></div>
+    <div class="step-panel notes-panel">
+      <div class="stack notes-stills" id="notes-stills"></div>
+      <div class="notes-text">
+        <div class="stack" id="notes-read"></div>
+      </div>
+    </div>
+    <figcaption><span class="fig-no">Figure 9.</span> Every note written during this attempt, beside the frame at that step.</figcaption>
+  </figure>
+  <figure class="fig">
+    <div class="scrollx"><a href="assets/figures/fig_diagnosis.png"><img loading="lazy" src="extra/fig/fig_diagnosis.webp" width="2000" height="1434" alt="Four failures, one to a row: the frame at the alarm, the failure score with onset and alarm marked, and the note."></a></div>
+    <figcaption><span class="fig-no">Figure 10.</span> Four failures from three suites: the frame at the alarm, the score, and the note.</figcaption>
+  </figure>
+</section>
+
+<section class="wrap story" id="robot">
+  <h2>Step 6. On a real robot</h2>
+  <p class="bridge">&pi;<sub>0.5</sub> runs a Franka arm with an Inspire hand. The labels come automatically from the robot&rsquo;s sensors and camera. The names hold on held-out attempts, where raw coordinates, random directions and shuffled labels name none.</p>
+  <figure class="fig explorer" id="rob">
+    <div class="controls">
+      <div class="seg" role="group" aria-label="Task">
+        <span class="seg-label">Task</span>
+        <button aria-pressed="true" data-task="stove_pot">pot and lid on the stove</button>
+        <button aria-pressed="false" data-task="stacking_cups">stacking cups</button>
+      </div>
+      <div class="seg" role="group" aria-label="Attempt" id="rob-atts"></div>
+      <div class="seg" role="group" aria-label="Speed">
+        <span class="seg-label">Speed</span>
+        <button aria-pressed="false" data-rate="1">1&times;</button>
+        <button aria-pressed="true" data-rate="2">2&times;</button>
+        <button aria-pressed="false" data-rate="4">4&times;</button>
+      </div>
+    </div>
+    <div class="ex-top ex-rob">
+      <div class="stage stage-single stage-43">
+        <video id="rob-video" muted playsinline preload="metadata"></video>
+        <div class="transport" id="rob-transport"></div>
+      </div>
+      <div class="ex-data">
+        <dl class="facts" id="rob-facts"></dl>
+        <canvas id="rob-canvas" aria-label="Named basis features of pi0.5 firing over the attempt, with held-out precision and recall"></canvas>
+      </div>
+    </div>
+    <figcaption><span class="fig-no">Figure 11.</span> Ten held-out attempts, none used to choose a name. Each row is a named feature, with its held-out precision and recall.</figcaption>
+  </figure>
+
+  <h3>Another policy and simulator: LingBot-VLA on RoboTwin 2.0</h3>
+  <p class="bridge">The names hold here too. On clicking a bell, the named features detect failures at an AUROC of 0.72, against 0.63 for the full activation.</p>
+  <figure class="fig" id="lb">
+    <div class="controls">
+      <div class="seg" role="group" aria-label="Task">
+        <span class="seg-label">Task</span>
+        <button aria-pressed="true" data-lb="click_bell">Click the bell (click_bell)</button>
+        <button aria-pressed="false" data-lb="lift_pot">Lift the pot (lift_pot)</button>
+      </div>
+    </div>
+    <div class="lb-pair">
+      <figure class="lb-cell">
+        <video id="lb-a" muted playsinline preload="none" loop></video>
+        <figcaption id="lb-a-cap"></figcaption>
+      </figure>
+      <figure class="lb-cell">
+        <video id="lb-b" muted playsinline preload="none" loop></video>
+        <figcaption id="lb-b-cap"></figcaption>
+      </figure>
+    </div>
+    <figcaption><span class="fig-no">Figure 12.</span> Held-out episodes, with the named features beside each frame. Frames are sampled, not real time.</figcaption>
+  </figure>
+</section>
+
+<section class="wrap story" id="results">
+  <h2>What it adds up to</h2>
+  <p class="bridge">The attempt that opened this page now has an alarm at step 62 and a note that says why. Both are read from named features of the policy itself, on OpenVLA, LingBot-VLA and &pi;<sub>0.5</sub>, in simulation and on a real robot.</p>
+  <p class="table-cap" id="detect-cap"><span class="fig-no">Table 1.</span> Failure detection on held-out episodes: AUROC, with false alarms in brackets. Dense: the full activation. Ours: the named features. <sup>&dagger;</sup>Variant fixed before any fit.</p>
+  <div class="table-wrap">
+    <table class="booktabs" id="detect-table" aria-describedby="detect-cap">
+      <thead>
+        <tr class="grp"><th rowspan="2" scope="col">Monitor</th><th colspan="3" scope="colgroup">OpenVLA, LIBERO</th><th colspan="2" scope="colgroup">LingBot-VLA, RoboTwin</th><th scope="colgroup">&pi;<sub>0.5</sub>, LIBERO</th><th colspan="2" scope="colgroup">&pi;<sub>0.5</sub>, real robot</th></tr>
+        <tr><th scope="col">Spatial</th><th scope="col">Object</th><th scope="col">Goal</th><th scope="col">lift the pot</th><th scope="col">click the bell</th><th scope="col">4 tasks</th><th scope="col">stove</th><th scope="col">cups</th></tr>
+      </thead>
+      <tbody>
+        <tr><th scope="row">Dense</th><td><b>1.00</b> <span class="fa">(2%)</span></td><td>0.91 <span class="fa">(7%)</span></td><td>0.92 <span class="fa">(7%)</span></td><td><b>0.60</b> <span class="fa">(4%)</span></td><td>0.63 <span class="fa">(3%)</span></td><td>0.988 <span class="fa">(6%)</span></td><td>0.74 <span class="fa">(13%)</span></td><td>0.61 <span class="fa">(13%)</span></td></tr>
+        <tr><th scope="row">Ours</th><td><b>1.00</b> <span class="fa">(3%)</span></td><td>0.89 <span class="fa">(5%)</span></td><td>0.92 <span class="fa">(5%)</span></td><td>0.58 <span class="fa">(4%)</span></td><td><b>0.72</b> <span class="fa">(2%)</span></td><td><b>0.991</b> <span class="fa">(3%)</span></td><td>0.70 <span class="fa">(13%)</span></td><td>0.60 <span class="fa">(0%)</span></td></tr>
+        <tr><th scope="row">Ours<sup>&dagger;</sup></th><td><b>1.00</b> <span class="fa">(2%)</span></td><td><b>0.93</b> <span class="fa">(9%)</span></td><td><b>0.97</b> <span class="fa">(2%)</span></td><td>&ndash;</td><td>&ndash;</td><td>&ndash;</td><td><b>0.84</b> <span class="fa">(13%)</span></td><td><b>0.70</b> <span class="fa">(13%)</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <figure class="fig">
+    <div class="scrollx"><img loading="lazy" src="assets/figures/fig_ablation.png" width="4015" height="963" alt="Four small bar charts of the ablations: names that hold, probe AUROC on the robot, detection AUROC with and without memory, and median alarm delay."></div>
+    <figcaption><span class="fig-no">Figure 13.</span> Ablations: an untrained policy, neurons in place of the dictionary, a record without memory, and a rule on attempt length. Details are in the paper.</figcaption>
+  </figure>
+</section>
+
+<section class="wrap story" id="bibtex">
+  <div class="bib-head"><h2>BibTeX</h2><button class="textbtn" id="bib-copy" type="button">copy</button></div>
+<pre class="bib" id="bib-text">@inproceedings{ahmed2027mind,
+  title     = {Detecting and Explaining Robot Policy Failures from Sparse Internal Features},
+  author    = {Ahmed, Riad and Nag, Sujosh and Akash, Moniruzzaman and Begum, Momotaz},
+  booktitle = {International Conference on Learning Representations (ICLR)},
+  year      = {2027},
+  note      = {arXiv:2611.10400}
+}</pre>
+</section>
+
+<footer class="wrap foot">
+  <p>CARL Lab, Department of Computer Science, University of New Hampshire, Durham, USA. Contact: <a href="mailto:riad.ahmed@unh.edu">riad.ahmed@unh.edu</a></p>
+</footer>
+
+</body>
+</html>
